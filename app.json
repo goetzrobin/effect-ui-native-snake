@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Snake",
+    "slug": "effect-ui-native-snake",
+    "version": "0.1.0",
+    "newArchEnabled": true,
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "orientation": "portrait",
+    "ios": {
+      "bundleIdentifier": "dev.effectuinative.snake",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "dev.effectuinative.snake",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#17181A"
+      }
+    }
+  }
+}

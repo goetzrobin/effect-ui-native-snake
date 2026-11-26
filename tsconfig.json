@@ -1,0 +1,11 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    // The Snake rules are copied from Effect UI as they are, and import with ".ts".
+    "allowImportingTsExtensions": true
+  },
+  "include": ["index.ts", "src", "test", "vitest.config.mts"]
+}

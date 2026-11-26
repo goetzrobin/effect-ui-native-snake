@@ -1,0 +1,8 @@
+node_modules/
+.expo/
+dist/
+*.log
+.DS_Store
+# Native projects that `npx expo prebuild` generates.
+ios/
+android/
