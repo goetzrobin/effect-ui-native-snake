@@ -9,7 +9,9 @@
  * that fades into another, so the shell and the keys get a lighter line on
  * top and a darker one below.
  */
-import type { Native } from '../effect-ui-native/index'
+import type * as Native from '@effect/ui-native/Native'
+
+import type { Touch } from '../additions/index'
 import { GRID_SIZE } from './domain/position'
 
 /** Behind the handset. */
@@ -154,6 +156,7 @@ export const field = (sizes: Sizes): Native.ViewStyle => ({
 
 /** Lies over the play field and holds the box with the words. Touches pass through it. */
 export const bannerLayer: Native.ViewStyle = {
+  pointerEvents: 'none',
   position: 'absolute',
   left: 0,
   right: 0,
@@ -172,6 +175,7 @@ export const bannerBox: Native.ViewStyle = {
 export const bannerText: Native.TextStyle = { fontSize: 13, fontWeight: '700', letterSpacing: 2, color: LCD_ON }
 
 export const engraved: Native.TextStyle = {
+  numberOfLines: 1,
   height: LABEL_HEIGHT,
   lineHeight: LABEL_HEIGHT,
   fontSize: 9,
@@ -266,7 +270,7 @@ export const key = (height: number): Native.ViewStyle => ({
 })
 
 /** A key dims while a finger is on it. */
-export const keyPressed: Native.ViewStyle = { opacity: 0.6 }
+export const keyPressed: Touch.PressedStyle = { opacity: 0.6 }
 
 export const keyDigit: Native.TextStyle = { fontSize: 18, fontWeight: '600', color: KEY_TEXT }
 
@@ -292,6 +296,6 @@ export const numbersRow: Native.ViewStyle = {
   paddingHorizontal: 8,
 }
 export const numbersColumn: Native.ViewStyle = { flex: 1 }
-export const numbersText: Native.TextStyle = { fontSize: 10, color: NUMBERS_TEXT }
+export const numbersText: Native.TextStyle = { numberOfLines: 2, fontSize: 10, color: NUMBERS_TEXT }
 export const numbersSwitch: Native.ViewStyle = { paddingVertical: 6, paddingHorizontal: 8 }
 export const numbersSwitchText: Native.TextStyle = { fontSize: 10, fontWeight: '600', color: KEY_MARK }

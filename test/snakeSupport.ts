@@ -1,8 +1,8 @@
 /** Shared by the Snake tests: reading the board and the digits off the simulated phone. */
-import type { FakeFabricNode } from './vendor/ng-native-fake'
-
 import * as Look from '../src/snake/look'
 import type * as NativeTest from './NativeTest'
+
+type FakeFabricNode = NativeTest.FakeNode
 
 type App = Pick<NativeTest.MountedApp<any, any>, 'byTestId'>
 

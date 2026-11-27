@@ -2,7 +2,7 @@
   "name": "effect-ui-native-snake",
   "version": "0.1.0",
   "private": true,
-  "description": "Effect UI's Snake example on native iOS and Android views, through ng-native's Fabric engine. An experiment.",
+  "description": "Effect UI's Snake example on native iOS and Android views, through Effect UI's own @effect/ui-native host. An experiment.",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
@@ -12,8 +12,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@effect/ui": "file:vendor/effect-ui-0.0.0.tgz",
-    "@ng-native/fabric": "0.25.0",
+    "@effect/ui": "file:vendor/effect-ui-0.0.0-e0b7cec.tgz",
+    "@effect/ui-native": "file:vendor/effect-ui-native-0.0.0-e0b7cec.tgz",
     "effect": "4.1.6",
     "expo": "~58.0.16",
     "expo-haptics": "~58.0.8",
@@ -26,6 +26,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3",
+    "vite": "^8.3.6",
     "vitest": "^5.1.0"
   }
 }

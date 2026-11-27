@@ -1,7 +1,7 @@
 /**
- * A test harness on ng-native's fake Fabric: mounts a component on a
- * simulated phone, plays the phone's side (touches, typing, scrolling,
- * layout) and reads back what was committed. Like `@effect/ui-opentui/testing`.
+ * A test harness on Effect UI's own fake Fabric: mounts a component on a
+ * simulated phone through `@effect/ui-native`'s host, plays the phone's side
+ * (touches, layout) and reads back what was committed.
  *
  *   const app = yield* NativeTest.mount(Counter, {})
  *   yield* app.press('add')
@@ -10,35 +10,43 @@
  * The simulated phone records what the program asks for. It cannot show
  * layout or movement: a test here checks logic only.
  */
+import type * as Native from '@effect/ui-native/Native'
 import type * as Component from '@effect/ui/Component'
-import * as Renderer from '@effect/ui/Renderer'
+import type * as Renderer from '@effect/ui/Renderer'
 import type * as View from '@effect/ui/View'
-import { registerPlatformComponents } from '@ng-native/fabric'
-import { type FakeFabric, type FakeFabricNode, createFakeFabric } from './vendor/ng-native-fake'
 import * as Effect from 'effect/Effect'
 import type * as Scope from 'effect/Scope'
 
-import type * as Native from '../src/effect-ui-native/Native'
-import * as NativeHost from '../src/effect-ui-native/NativeHost'
+import { Mount } from '../src/additions/index'
+import * as FakeFabric from './vendor/effect-ui-FakeFabric'
 
-export type TestOptions = NativeHost.SurfaceOptions &
-  Readonly<{
-    platform?: 'ios' | 'android'
-  }>
+export type FakeNode = FakeFabric.ShadowNode
+
+export type TestOptions = Readonly<{ platform?: 'ios' | 'android' }>
 
 type Point = Readonly<{ x: number; y: number }>
 
+/** How many times each Fabric method was called since the start. A method never called reads 0. */
+export type Calls = Readonly<{
+  createNode: number
+  cloneNodeWithNewProps: number
+  cloneNodeWithNewChildren: number
+  cloneNodeWithNewChildrenAndProps: number
+  appendChild: number
+  completeRoot: number
+}>
+
 export interface MountedApp<out Model, in Msg> {
   readonly root: Renderer.Root<Model, Msg>
-  readonly fabric: FakeFabric
-  readonly surface: NativeHost.NativeSurface
-  readonly stats: NativeHost.HostStats
+  readonly fabric: ReturnType<typeof FakeFabric.make>
   /** Lets queued Messages, fibers and draws finish. */
   readonly settle: Effect.Effect<void>
-  /** Real time passing, for timers (a long press). */
+  /** Real time passing. */
   readonly wait: (ms: number) => Effect.Effect<void>
+  /** Every committed view, parents before children. */
+  readonly views: () => ReadonlyArray<FakeNode>
   /** The committed view with this testID. Throws if there is none. */
-  readonly byTestId: (id: string) => FakeFabricNode
+  readonly byTestId: (id: string) => FakeNode
   readonly has: (id: string) => boolean
   /** The words drawn inside the view with this testID. */
   readonly text: (id: string) => string
@@ -52,17 +60,9 @@ export interface MountedApp<out Model, in Msg> {
   readonly touchCancel: (id: string) => Effect.Effect<void>
   /** Any native event, as the phone would send it. */
   readonly emit: (id: string, topLevelType: string, nativeEvent?: unknown) => Effect.Effect<void>
-  /** The user typing: the field reports its whole new text with the next count. */
-  readonly typeText: (id: string, text: string) => Effect.Effect<void>
-  /** A scroll view reporting where it is. `byUser: false` is a scroll the program made. */
-  readonly scroll: (
-    id: string,
-    to: Readonly<{ y: number; x?: number; contentHeight?: number; height?: number; byUser?: boolean }>,
-  ) => Effect.Effect<void>
-  /** Commands sent to native views since the start, by name. */
-  readonly commands: () => ReadonlyArray<{ viewName: string; name: string; args: ReadonlyArray<unknown> }>
-  /** How many times the screen was committed to the phone. */
-  readonly commitCount: () => number
+  /** The same, with nothing let to finish after it: for a test that looks between an event and its draw. */
+  readonly emitNow: (id: string, topLevelType: string, nativeEvent?: unknown) => void
+  readonly calls: () => Calls
 }
 
 const turn = (ms = 0): Effect.Effect<void> =>
@@ -72,20 +72,21 @@ const settle: Effect.Effect<void> = Effect.gen(function* () {
   for (let round = 0; round < 4; round++) yield* turn()
 })
 
-export const flatten = (nodes: ReadonlyArray<FakeFabricNode>): Array<FakeFabricNode> =>
+export const flatten = (nodes: ReadonlyArray<FakeNode>): Array<FakeNode> =>
   nodes.flatMap(node => [node, ...flatten(node.children)])
 
-export const textOf = (node: FakeFabricNode): string =>
+export const textOf = (node: FakeNode): string =>
   flatten([node])
-    .filter(each => each.viewName === 'RawText')
+    .filter(each => each.viewName === 'RCTRawText')
     .map(each => each.props['text'])
     .filter((value): value is string => typeof value === 'string')
     .join('')
 
-const touchEvent = (node: FakeFabricNode, phase: 'start' | 'move' | 'end', at: Point) => {
+/** A touch as Fabric sends it: the finger's point on the event, and again in `changedTouches`. */
+export const touchEvent = (node: FakeNode, phase: 'start' | 'move' | 'end', at: Point) => {
   const point = {
     identifier: 0,
-    target: node.reactTag,
+    target: node.tag,
     pageX: at.x,
     pageY: at.y,
     locationX: at.x,
@@ -99,50 +100,40 @@ const ORIGIN: Point = { x: 0, y: 0 }
 
 /** Mounts `component` on a simulated phone for the life of the current Scope. */
 export const mount = <Name extends string, Props, Model, Msg, Events, R, V extends View.Elements, RP = never>(
-  component: Component.Members<Name, Props, Model, Msg, Events, R, V, any> & NativeHost.NativeRoot<V>,
+  component: Component.Members<Name, Props, Model, Msg, Events, R, V, any> & Mount.NativeRoot<V>,
   props: Props | Effect.Effect<Props, never, RP>,
   options: TestOptions = {},
 ): Effect.Effect<MountedApp<Model, Msg>, never, Exclude<R | RP, Native.Host> | Scope.Scope> =>
   Effect.gen(function* () {
-    const { platform = 'ios', ...surfaceOptions } = options
-    registerPlatformComponents(platform)
-    const fabric = createFakeFabric()
-    let surface: NativeHost.NativeSurface | undefined
-    const root = yield* NativeHost.mountEffect(component as any, props as any, {
-      dev: false,
-      ...surfaceOptions,
-      fabric,
-      rootTag: 1,
-      onSurface: made => {
-        surface = made
-      },
-    })
-    const made = surface as NativeHost.NativeSurface
+    const fabric = FakeFabric.make()
+    const root = yield* Mount.mountOn(
+      { ui: fabric.ui, rootTag: 1, os: options.platform ?? 'ios', processColor: color => color },
+      component as any,
+      props as any,
+    )
     yield* settle
 
-    const byTestId = (id: string): FakeFabricNode => {
-      const found = flatten(fabric.committed).find(node => node.props['testID'] === id)
+    const views = (): ReadonlyArray<FakeNode> => flatten([...fabric.committed()])
+    const byTestId = (id: string): FakeNode => {
+      const found = views().find(node => node.props['testID'] === id)
       if (found === undefined) throw new Error(`No view with testID ${id}`)
       return found
     }
     const act = (run: () => void): Effect.Effect<void> => Effect.andThen(Effect.sync(run), settle)
-    const emitNow = (id: string, type: string, nativeEvent?: unknown): void =>
-      fabric.emit(byTestId(id), type, nativeEvent)
-    const counts = new Map<string, number>()
+    const emitNow = (id: string, type: string, nativeEvent?: unknown): void => fabric.emit(byTestId(id), type, nativeEvent)
 
     const app: MountedApp<Model, Msg> = {
       root: root as Renderer.Root<Model, Msg>,
       fabric,
-      surface: made,
-      stats: made.stats,
       settle,
       wait: ms => Effect.andThen(turn(ms), settle),
+      views,
       byTestId,
-      has: id => flatten(fabric.committed).some(node => node.props['testID'] === id),
+      has: id => views().some(node => node.props['testID'] === id),
       text: id => textOf(byTestId(id)),
       allText: () =>
-        flatten(fabric.committed)
-          .filter(node => node.viewName === 'RawText')
+        views()
+          .filter(node => node.viewName === 'RCTRawText')
           .map(node => node.props['text'])
           .filter((value): value is string => typeof value === 'string'),
       press: id =>
@@ -155,23 +146,15 @@ export const mount = <Name extends string, Props, Model, Msg, Events, R, V exten
       touchEnd: (id, at = ORIGIN) => act(() => emitNow(id, 'topTouchEnd', touchEvent(byTestId(id), 'end', at))),
       touchCancel: id => act(() => emitNow(id, 'topTouchCancel', touchEvent(byTestId(id), 'end', ORIGIN))),
       emit: (id, type, nativeEvent) => act(() => emitNow(id, type, nativeEvent)),
-      typeText: (id, text) =>
-        act(() => {
-          const count = (counts.get(id) ?? 0) + 1
-          counts.set(id, count)
-          emitNow(id, 'topChange', { text, eventCount: count })
-        }),
-      scroll: (id, to) =>
-        act(() =>
-          emitNow(id, 'topScroll', {
-            contentOffset: { x: to.x ?? 0, y: to.y },
-            contentSize: { width: 390, height: to.contentHeight ?? 0 },
-            layoutMeasurement: { width: 390, height: to.height ?? 0 },
-            responderIgnoreScroll: to.byUser === false,
-          }),
-        ),
-      commands: () => fabric.commands,
-      commitCount: () => fabric.calls.completeRoot,
+      emitNow,
+      calls: () => ({
+        createNode: fabric.calls['createNode'] ?? 0,
+        cloneNodeWithNewProps: fabric.calls['cloneNodeWithNewProps'] ?? 0,
+        cloneNodeWithNewChildren: fabric.calls['cloneNodeWithNewChildren'] ?? 0,
+        cloneNodeWithNewChildrenAndProps: fabric.calls['cloneNodeWithNewChildrenAndProps'] ?? 0,
+        appendChild: fabric.calls['appendChild'] ?? 0,
+        completeRoot: fabric.calls['completeRoot'] ?? 0,
+      }),
     }
     return app
   }) as any

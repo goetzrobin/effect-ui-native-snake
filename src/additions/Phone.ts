@@ -4,7 +4,7 @@
  *   // update
  *   PressedKey: $ => $.run(Phone.Impact.make({ style: 'light' }))
  *
- * The service itself is the host layer's (`../host/device/haptics.ts`):
+ * The service itself is the host layer's (`./device/haptics.ts`):
  * `Phone.live({ haptics })` over the real `expo-haptics` module,
  * `Phone.makeTest()` as a fake a test can read and drive. `Phone.layer`
  * turns it into the Command service a component asks for.
@@ -14,8 +14,8 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Schema from 'effect/Schema'
 
-import type { DeviceError } from '../host/device/common'
-import * as Haptics from '../host/device/haptics'
+import type { DeviceError } from './device/common'
+import * as Haptics from './device/haptics'
 
 export { Haptics }
 

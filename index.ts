@@ -1,23 +1,26 @@
-// The app's start-up. React Native calls `main` with a screen to draw on,
-// and the Effect UI program in ./src/snake draws it. React draws nothing.
-//
-// Expo's runtime setup. Nothing else imports it, so it is imported here.
-import 'expo'
+// The app's start-up. `NativeApp.register` takes the place of React Native's
+// own app registry: the phone calls it with a screen to draw on, and the
+// Effect UI program in ./src/snake draws it. React draws nothing.
+import * as NativeApp from '@effect/ui-native/NativeApp'
+import { Layer } from 'effect'
 import * as ExpoHaptics from 'expo-haptics'
-import { AppRegistry, Platform, processColor } from 'react-native'
-import { getFabricUIManager, registerPlatformComponents } from '@ng-native/fabric'
+import processColor from 'react-native/Libraries/StyleSheet/processColor'
+import Platform from 'react-native/Libraries/Utilities/Platform'
 
-import { Phone } from './src/effect-ui-native'
-import { startSnake } from './src/snake/start'
+import { Phone, Screens } from './src/additions/index'
+import { snakeOn } from './src/snake/start'
 
-registerPlatformComponents(Platform.OS)
+declare const nativeFabricUIManager: Parameters<typeof snakeOn>[0]['ui']
 
-AppRegistry.registerRunnable('main', ({ rootTag }) => {
-  startSnake({
-    fabric: getFabricUIManager(),
-    rootTag: Number(rootTag),
-    processColor: processColor as never,
-    dev: false,
-    device: Phone.live({ haptics: ExpoHaptics }),
-  })
-})
+Screens.loadScreensModule()
+
+NativeApp.register(
+  Layer.unwrap(
+    NativeApp.Surface.useSync(surface =>
+      snakeOn(
+        { ui: nativeFabricUIManager, rootTag: surface.rootTag, os: Platform.OS, processColor },
+        { device: Phone.live({ haptics: ExpoHaptics }) },
+      ),
+    ),
+  ),
+)

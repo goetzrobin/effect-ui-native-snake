@@ -5,9 +5,10 @@
  * native views. They are here for one reason: the safe area view inside them
  * keeps the handset clear of the notch and the home indicator.
  */
+import * as Native from '@effect/ui-native/Native'
 import { Schema } from 'effect'
 
-import { Native } from '../effect-ui-native/index'
+import { Screens } from '../additions/index'
 import { BACKDROP } from './look'
 import { SnakeGame } from './SnakeGame'
 
@@ -25,17 +26,19 @@ export const App = Native.component({
   init: () => null,
   update: $ => $.model,
   view: h =>
-    h.stack.testId('stack').children(
-      h.screen
-        .testId('screen')
-        // The handset stands on a dark ground, down to the bottom of the phone.
-        .style({ backgroundColor: BACKDROP })
-        .set({ gestureEnabled: false })
-        .children(
-          h.header.set({ hidden: true }),
-          h.safeArea
-            .set({ edges: ALL_EDGES })
-            .children(SnakeGame(h, { key: 'snake', props: { hasReadout: h.props.hasReadout } })),
-        ),
-    ),
+    Screens.stack(h)
+      .prop('testID', 'stack')
+      .children(
+        Screens.screen(h)
+          .prop('testID', 'screen')
+          // The handset stands on a dark ground, down to the bottom of the phone.
+          .style({ backgroundColor: BACKDROP })
+          .prop('gestureEnabled', false)
+          .children(
+            Screens.header(h).prop('hidden', true),
+            Screens.safeArea(h)
+              .prop('edges', ALL_EDGES)
+              .children(SnakeGame(h, { key: 'snake', props: { hasReadout: h.props.hasReadout } })),
+          ),
+      ),
 })

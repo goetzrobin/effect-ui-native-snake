@@ -16,7 +16,7 @@ import { Effect, Random } from 'effect'
 import { TestClock } from 'effect/testing'
 import { describe, expect, it } from 'vitest'
 
-import { Phone } from '../src/effect-ui-native/index'
+import { Phone } from '../src/additions/index'
 import { SnakeGame, SnakeGameMessage, viewRuns } from '../src/snake/SnakeGame'
 import { snakeServices } from '../src/snake/start'
 import * as NativeTest from './NativeTest'
@@ -29,7 +29,7 @@ const drain = async (): Promise<void> => {
   for (let turn = 0; turn < 6; turn++) await Promise.resolve()
 }
 
-type Calls = Readonly<{ createNode: number; cloneWithChildren: number; cloneWithProps: number; cloneWithChildrenAndProps: number; completeRoot: number }>
+type Calls = NativeTest.Calls
 
 const round = (value: number): number => Math.round(value * 100) / 100
 
@@ -42,15 +42,14 @@ const measure = (label: string, app: NativeTest.MountedApp<any, any>, tick: () =
       await drain()
     }
     const times: Array<number> = []
-    const before: Calls = { ...app.fabric.calls }
-    const made = app.stats.created
+    const before: Calls = app.calls()
     for (let at = 0; at < ticks; at++) {
       const started = performance.now()
       tick()
       await drain()
       times.push(performance.now() - started)
     }
-    const after: Calls = app.fabric.calls
+    const after: Calls = app.calls()
     const sorted = [...times].sort((a, b) => a - b)
     const per = (name: keyof Calls): number => round((after[name] - before[name]) / ticks)
     const result = {
@@ -62,9 +61,11 @@ const measure = (label: string, app: NativeTest.MountedApp<any, any>, tick: () =
         max: round(sorted[ticks - 1] ?? 0),
       },
       perTick: {
-        viewsWithNewProps: round(per('cloneWithProps') + per('cloneWithChildrenAndProps')),
-        ancestorsCopied: per('cloneWithChildren'),
-        viewsMade: round((app.stats.created - made) / ticks),
+        viewsWithNewProps: round(per('cloneNodeWithNewProps') + per('cloneNodeWithNewChildrenAndProps')),
+        ancestorsCopied: per('cloneNodeWithNewChildren'),
+        // Their host puts every child back into each ancestor it copies, one call per child.
+        childrenPutBack: per('appendChild'),
+        viewsMade: per('createNode'),
         commits: per('completeRoot'),
       },
     }

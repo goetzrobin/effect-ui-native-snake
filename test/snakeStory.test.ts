@@ -8,7 +8,7 @@ import { Story } from '@effect/ui/testing'
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
 
-import { Phone } from '../src/effect-ui-native/index'
+import { Phone } from '../src/additions/index'
 import * as Snake from '../src/snake/domain/snake'
 import { FIRST_SPACE } from '../src/snake/look'
 import { GenerateApplePosition, NO_HAPTIC_YET, SnakeGame, SnakeGameMessage, type SnakeGameModel } from '../src/snake/SnakeGame'

@@ -28,7 +28,9 @@
 import { Command, Subscription, UiSchema } from '@effect/ui'
 import { Array, Duration, Effect, Schema, Stream } from 'effect'
 
-import { Native, Phone } from '../effect-ui-native/index'
+import * as Native from '@effect/ui-native/Native'
+
+import { Phone, pressable } from '../additions/index'
 import { GAME, GAME_SPEED } from './constants'
 import * as Apple from './domain/apple'
 import * as Direction from './domain/direction'
@@ -295,7 +297,7 @@ const Keypad = Native.component({
   update: { PressedKey: ($, { key }) => $.emit(KeypadEvents.PressedKey({ key })) },
   view: h => {
     viewRuns.keypad++
-    return h.view.testId('snake-keypad').style(Look.keypad).children(
+    return h.view.prop('testID', 'snake-keypad').style(Look.keypad).children(
       KEYS.map((row, y) =>
         h.view
           .key(String(y))
@@ -304,10 +306,11 @@ const Keypad = Native.component({
             row.map(key => {
               const direction = MOVE_DIRECTIONS.get(key)
               const word = KEY_WORDS[key]
-              return h.pressable
+              return pressable(h)
                 .key(key)
-                .testId(keyTestId(key))
-                .set({ accessibilityRole: 'button', accessibilityLabel: KEY_SAYS[key] ?? key })
+                .prop('testID', keyTestId(key))
+                .prop('accessibilityRole', 'button')
+                .prop('accessibilityLabel', KEY_SAYS[key] ?? key)
                 .style(Look.key(h.props.keyHeight))
                 .pressedStyle(Look.keyPressed)
                 .on('press', KeypadMessage.PressedKey({ key }))
@@ -435,8 +438,9 @@ export const SnakeGame = Native.component({
     const { readout } = model
     const score = (id: string, says: string, points: number) =>
       h.view
-        .testId(id)
-        .set({ accessible: true, accessibilityLabel: `${says} ${points}` })
+        .prop('testID', id)
+        .prop('accessible', true)
+        .prop('accessibilityLabel', `${says} ${points}`)
         .style(Look.scoreGroup)
         .children(digitsOf(points).map((digit, at) => Digit(h, { key: `${id}-${at}`, props: { digit } })))
     const banner = GAME_STATE_TEXT[model.gameState]
@@ -450,17 +454,17 @@ export const SnakeGame = Native.component({
       ),
     )
     return h.view
-      .testId('snake-screen')
+      .prop('testID', 'snake-screen')
       .style(Look.backdrop)
-      .on('layout', ({ width, height }) => SnakeGameMessage.MeasuredScreen({ width, height }))
+      .on('layout', ({ layout }) => SnakeGameMessage.MeasuredScreen({ width: layout.width, height: layout.height }))
       .children(
-        h.view.testId('snake-handset').style(Look.shell).children(
+        h.view.prop('testID', 'snake-handset').style(Look.shell).children(
           h.view.children(
             h.view.style(Look.ear),
             h.view.style(Look.bezel).children(
               // A finger anywhere on the green screen: where it went down, and where it was when the touch ended.
-              h.pressable
-                .testId('snake-lcd')
+              pressable(h)
+                .prop('testID', 'snake-lcd')
                 .style(Look.lcd)
                 .on('pressIn', ({ x, y }) => SnakeGameMessage.TouchedBoard({ x, y }))
                 .on('pressOut', ({ x, y }) => SnakeGameMessage.ReleasedBoard({ x, y }))
@@ -470,8 +474,9 @@ export const SnakeGame = Native.component({
                     h.view.style(Look.scoreGroup).children(crown, score('snake-high', 'High score', model.highScore)),
                   ),
                   h.view
-                    .testId('snake-board')
-                    .set({ accessible: true, accessibilityLabel: GAME_STATE_SAYS[model.gameState] })
+                    .prop('testID', 'snake-board')
+                    .prop('accessible', true)
+                    .prop('accessibilityLabel', GAME_STATE_SAYS[model.gameState])
                     .style(Look.field(sizes))
                     .children(
                       boardRows(model).map((cells, y) =>
@@ -480,15 +485,14 @@ export const SnakeGame = Native.component({
                       banner !== '' &&
                         h.view
                           .key('banner')
-                          .set({ pointerEvents: 'none' })
                           .style(Look.bannerLayer)
                           .children(
-                            h.view.style(Look.bannerBox).children(h.text.testId('snake-status').style(Look.bannerText).children(banner)),
+                            h.view.style(Look.bannerBox).children(h.text.prop('testID', 'snake-status').style(Look.bannerText).children(banner)),
                           ),
                     ),
                 ),
             ),
-            h.text.style(Look.engraved).set({ numberOfLines: 1 }).children('EFFECT UI NATIVE'),
+            h.text.style(Look.engraved).children('EFFECT UI NATIVE'),
           ),
           Keypad(h, {
             key: 'keypad',
@@ -499,23 +503,22 @@ export const SnakeGame = Native.component({
         h.view.style(Look.numbersRow).children(
           h.view.style(Look.numbersColumn).children(
             h.text
-              .testId('snake-numbers')
+              .prop('testID', 'snake-numbers')
               .style(Look.numbersText)
-              .set({ numberOfLines: 2 })
               .children(
                 model.showsNumbers
                   ? `JS frame: ${readout.frameMs} ms average, ${readout.worstFrameMs} ms longest. Last tick: ${readout.tickMs} ms in JS, longest ${readout.worstTickMs} ms`
                   : '',
               ),
             h.text
-              .testId('snake-haptic')
+              .prop('testID', 'snake-haptic')
               .style(Look.numbersText)
-              .set({ numberOfLines: 2 })
               .children(model.showsNumbers ? `Last haptic request: ${model.haptic}` : ''),
           ),
-          h.pressable
-            .testId('snake-numbers-switch')
-            .set({ hitSlop: 10, accessibilityRole: 'button' })
+          pressable(h)
+            .prop('testID', 'snake-numbers-switch')
+            .prop('hitSlop', 10)
+            .prop('accessibilityRole', 'button')
             .style(Look.numbersSwitch)
             .pressedStyle(Look.keyPressed)
             .on('press', SnakeGameMessage.PressedNumbers())

@@ -2,10 +2,10 @@
  * A swipe, read from where a finger went down and where it was when the
  * touch ended.
  *
- * The host sends `pressIn` with the first point and `pressOut` with the last
- * one. `pressOut` comes as soon as the finger has drifted more than ten
- * points, so a swipe is known while the finger is still moving. One touch
- * gives one swipe.
+ * `src/additions/Touch.ts` sends `pressIn` with the first point and
+ * `pressOut` with the last one. `pressOut` comes as soon as the finger has
+ * drifted more than ten points, so a swipe is known while the finger is
+ * still moving. One touch gives one swipe.
  */
 import type { Direction } from './domain/direction'
 

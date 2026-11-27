@@ -9,6 +9,16 @@ This is an experiment, not a product. Effect UI is in public preview, and
 its API may change. Nothing here has run on a real device yet. See
 [Status](#status).
 
+## This branch: Effect UI's own native package
+
+On the branch `spike/official-ui-native` Snake does not use the host
+described below. It runs on `@effect/ui-native`, the native package Effect
+UI merged on 27 November 2026, with no patch to it and with
+`@ng-native/fabric` removed. What that took, what the package lacks and the
+numbers side by side are in
+[`docs/OFFICIAL_UI_NATIVE.md`](docs/OFFICIAL_UI_NATIVE.md). The rest of this
+README still describes `main` and has not been rewritten.
+
 ## One game, three screens
 
 Effect UI ships Snake twice: once for the browser and once for a terminal.

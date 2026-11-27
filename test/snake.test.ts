@@ -11,8 +11,7 @@ import { Effect, Random } from 'effect'
 import { TestClock } from 'effect/testing'
 import { describe, expect, it } from 'vitest'
 
-import { Phone } from '../src/effect-ui-native/index'
-import { registerNavigation } from '../src/host/navigation/views'
+import { Phone } from '../src/additions/index'
 import { App } from '../src/snake/App'
 import * as Look from '../src/snake/look'
 import { type SnakeGameModel, SnakeGame, tickInterval, tickMeter, viewRuns } from '../src/snake/SnakeGame'
@@ -29,7 +28,6 @@ const services = () => {
 /** The app as the phone starts it. */
 const start = () =>
   Effect.gen(function* () {
-    registerNavigation()
     const { device, layer } = services()
     const app = yield* NativeTest.mount(App, { hasReadout: false }).pipe(provideForTest(layer))
     return { app, device }
@@ -57,7 +55,7 @@ describe('Snake on the phone', () => {
     played(
       Effect.gen(function* () {
         const { app } = yield* start()
-        const views = NativeTest.flatten(app.fabric.committed)
+        const views = app.views()
         const named = (viewName: string) => views.filter(node => node.viewName === viewName)
         expect(named('RNSScreen')).toHaveLength(1)
         expect(named('RNSScreenStackHeaderConfig').map(header => header.props['hidden'])).toEqual([true])
@@ -175,6 +173,26 @@ describe('Snake on the phone', () => {
       }),
     ))
 
+  it('a key dims while a finger is on it and goes back when the finger drifts away, with no view function run and no tap', () =>
+    played(
+      Effect.gen(function* () {
+        const { app, device } = yield* start()
+        const runs = { ...viewRuns }
+        const dim = () => app.byTestId(key('5')).props['opacity']
+        expect(dim()).toBeUndefined()
+        // The finger lands on the digit inside the key.
+        const digit = app.byTestId(key('5')).children[0]
+        expect(digit?.viewName).toBe('RCTText')
+        app.fabric.emit(digit as NativeTest.FakeNode, 'topTouchStart', NativeTest.touchEvent(digit as NativeTest.FakeNode, 'start', { x: 50, y: 50 }))
+        expect(dim()).toBe(Look.keyPressed.opacity)
+        yield* app.touchMove(key('5'), { x: 50, y: 90 })
+        expect(dim()).toBeUndefined()
+        expect(viewRuns).toEqual(runs)
+        expect(device.haptics.calls).toEqual([])
+        expect(app.text('snake-status')).toBe('PRESS 5')
+      }),
+    ))
+
   it('a tick changes two cells on the phone and nothing else', () =>
     played(
       Effect.gen(function* () {
@@ -183,7 +201,7 @@ describe('Snake on the phone', () => {
         yield* pass(app, 150)
         const cell = (x: number, y: number) => app.byTestId('snake-board').children[y]?.children[x]
         const before = boardOf(app)
-        const calls = { ...app.fabric.calls }
+        const calls = app.calls()
         const runs = { ...viewRuns }
         const untouchedRow = app.byTestId('snake-board').children[3]
         const keypad = app.byTestId('snake-keypad')
@@ -195,11 +213,18 @@ describe('Snake on the phone', () => {
         expect(cell(12, 10)?.props['backgroundColor']).toBe(Look.LCD_ON)
         expect(cell(9, 10)?.props['backgroundColor']).toBe(Look.LCD_OFF)
         // What the phone was sent: two views with new props, no view made, one commit.
-        expect(app.fabric.calls.cloneWithProps - calls.cloneWithProps).toBe(2)
-        expect(app.fabric.calls.createNode - calls.createNode).toBe(0)
-        // The views above the two cells are copied once, up to the top of the screen.
-        expect(app.fabric.calls.cloneWithChildren - calls.cloneWithChildren).toBe(11)
-        expect(app.fabric.calls.completeRoot - calls.completeRoot).toBe(1)
+        const now = app.calls()
+        expect(now.cloneNodeWithNewProps - calls.cloneNodeWithNewProps).toBe(2)
+        expect(now.cloneNodeWithNewChildrenAndProps - calls.cloneNodeWithNewChildrenAndProps).toBe(0)
+        expect(now.createNode - calls.createNode).toBe(0)
+        // The ten views above the two cells are copied once each: the row, the board, the green
+        // screen, its frame, the upper half, the handset, the game's ground, the safe area, the
+        // screen and the stack.
+        expect(now.cloneNodeWithNewChildren - calls.cloneNodeWithNewChildren).toBe(10)
+        // Their host empties each copied view and puts all its children back, one call per child:
+        // 20 cells, 20 rows, and the few children of the eight views above.
+        expect(now.appendChild - calls.appendChild).toBe(54)
+        expect(now.completeRoot - calls.completeRoot).toBe(1)
         // A row with no change and the keypad are the very same views as before.
         expect(app.byTestId('snake-board').children[3]).toBe(untouchedRow)
         expect(app.byTestId('snake-keypad')).toBe(keypad)
